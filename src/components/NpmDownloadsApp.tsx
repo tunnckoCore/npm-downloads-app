@@ -1,13 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import {
   type ChartConfig,
   ChartContainer,
   ChartTooltip,
@@ -29,6 +22,7 @@ import {
   fetchPackageDownloads,
   type AuthorData,
 } from "@/lib/npm-api";
+import { Loader2 } from "lucide-react";
 
 type Mode = "author" | "package";
 type Period = "weekly" | "monthly" | "yearly";
@@ -63,14 +57,14 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
     ? data.filter((d) => d.date >= domain[0] && d.date <= domain[1])
     : data;
 
-  const handleMouseDown = (e: any) => {
+  const handleMouseDown = (e: { activeLabel?: string } | null | undefined) => {
     if (e && e.activeLabel) {
       setRefArea({ left: e.activeLabel, right: e.activeLabel });
       setIsSelecting(true);
     }
   };
 
-  const handleMouseMove = (e: any) => {
+  const handleMouseMove = (e: { activeLabel?: string } | null | undefined) => {
     if (isSelecting && e && e.activeLabel && refArea) {
       setRefArea({ ...refArea, right: e.activeLabel });
     }
@@ -93,8 +87,8 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
   };
 
   return (
-    <div className="relative">
-      <ResponsiveContainer width="100%" height={300}>
+    <div className="relative w-full h-full">
+      <ResponsiveContainer width="100%" height="100%">
         <AreaChart
           data={visibleData}
           margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
@@ -102,23 +96,17 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
           onMouseMove={handleMouseMove}
           onMouseUp={handleMouseUp}
         >
-          <defs>
-            <linearGradient id="downloadsGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="var(--chart-1)" stopOpacity={0.4} />
-              <stop offset="95%" stopColor="var(--chart-1)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} strokeDasharray="3 3" />
+          <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
           <XAxis
             dataKey="date"
             tickFormatter={formatXAxis}
             tickLine={false}
             axisLine={false}
-            tickMargin={8}
+            tickMargin={12}
             minTickGap={30}
             type="category"
             allowDataOverflow
-            domain={domain || ["dataMin", "dataMax"]}
+            {...(domain ? { domain } : {})}
           />
           <YAxis
             tickLine={false}
@@ -128,10 +116,10 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
               if (value >= 1000) return `${(value / 1000).toFixed(0)}K`;
               return value.toString();
             }}
-            width={70}
+            width={50}
           />
           <ChartTooltip
-            cursor={{ stroke: "var(--chart-1)", strokeWidth: 1 }}
+            cursor={{ stroke: "var(--chart-1)", strokeWidth: 1, strokeDasharray: "4 4" }}
             content={
               <ChartTooltipContent
                 indicator="line"
@@ -146,7 +134,8 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
             type="monotone"
             stroke="var(--chart-1)"
             strokeWidth={2}
-            fill="url(#downloadsGradient)"
+            fill="var(--chart-1)"
+            fillOpacity={0.1}
             isAnimationActive={false}
           />
           {refArea && refArea.left !== refArea.right && (
@@ -155,7 +144,7 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
               x2={refArea.right}
               strokeOpacity={0.3}
               fill="var(--chart-1)"
-              fillOpacity={0.3}
+              fillOpacity={0.2}
             />
           )}
         </AreaChart>
@@ -163,7 +152,7 @@ function DownloadsChartWithZoom({ data, period }: DownloadsChartWithZoomProps) {
       {domain && (
         <button
           onClick={handleReset}
-          className="absolute top-2 right-2 text-xs bg-muted px-2 py-1 rounded hover:bg-muted/80"
+          className="absolute top-2 right-2 text-xs border border-border bg-background px-2 py-1 rounded-sm hover:bg-muted text-muted-foreground transition-colors"
         >
           Reset zoom
         </button>
@@ -182,27 +171,27 @@ interface PackagesTableProps {
 
 function PackagesTable({ packages }: PackagesTableProps) {
   return (
-    <div className="space-y-2">
-      <h3 className="text-2xl font-bold text-muted-foreground">
-        Total downloads per package for the period
-      </h3>
-      <div className="border rounded-lg overflow-hidden">
+    <div className="space-y-4">
+      <h2 className="text-sm font-medium text-foreground">
+        Package Breakdown
+      </h2>
+      <div className="border border-border rounded-md overflow-hidden bg-card">
         <table className="w-full text-sm">
-          <thead className="bg-muted">
+          <thead className="bg-muted/50 border-b border-border">
             <tr>
-              <th className="text-left p-2 font-medium">Package</th>
-              <th className="text-right p-2 font-medium">Total</th>
-              <th className="text-right p-2 font-medium">Daily Avg</th>
+              <th className="text-left p-3 font-medium text-muted-foreground">Package</th>
+              <th className="text-right p-3 font-medium text-muted-foreground">Total</th>
+              <th className="text-right p-3 font-medium text-muted-foreground">Daily Avg</th>
             </tr>
           </thead>
           <tbody>
             {packages.map((pkg) => (
-              <tr key={pkg.name} className="border-t">
-                <td className="p-2 text-left">{pkg.name}</td>
-                <td className="p-2 text-right">
+              <tr key={pkg.name} className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors">
+                <td className="p-3 text-left font-mono text-xs">{pkg.name}</td>
+                <td className="p-3 text-right">
                   {pkg.totalDownloads.toLocaleString()}
                 </td>
-                <td className="p-2 text-right text-muted-foreground">
+                <td className="p-3 text-right text-muted-foreground">
                   {pkg.dailyAverage.toLocaleString()}
                 </td>
               </tr>
@@ -346,33 +335,38 @@ export function NpmDownloadsApp() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-background text-foreground p-4 md:p-8">
-      <Card className="w-full max-w-7xl mx-auto">
-        <CardHeader>
-          <CardTitle className="text-2xl font-bold tracking-tight">
+    <div className="min-h-screen bg-background text-foreground p-6 md:p-12 font-sans">
+      <div className="w-full max-w-4xl mx-auto space-y-8">
+        <header className="space-y-1">
+          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             npm Downloads
-          </CardTitle>
-          <CardDescription>
+          </h1>
+          <p className="text-muted-foreground text-sm">
             Download statistics for npm packages and authors
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex flex-wrap items-center gap-2">
+          </p>
+        </header>
+
+        <div className="flex flex-col md:flex-row md:items-center gap-4">
+          <div className="flex items-center gap-1 border border-border p-1 rounded-md bg-muted/20">
             <Button
-              variant={mode === "author" ? "default" : "outline"}
+              variant={mode === "author" ? "secondary" : "ghost"}
               size="sm"
+              className="h-7 px-3 text-xs rounded-sm shadow-none"
               onClick={() => setMode("author")}
             >
               Author
             </Button>
             <Button
-              variant={mode === "package" ? "default" : "outline"}
+              variant={mode === "package" ? "secondary" : "ghost"}
               size="sm"
+              className="h-7 px-3 text-xs rounded-sm shadow-none"
               onClick={() => setMode("package")}
             >
               Package
             </Button>
-            <div className="h-4 w-px bg-border mx-2"></div>
+          </div>
+
+          <div className="flex-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
             <input
               type="text"
               placeholder={
@@ -385,54 +379,69 @@ export function NpmDownloadsApp() {
                   handleSearch();
                 }
               }}
-              className="flex-1 min-w-[180px] h-8 px-3 rounded-md border border-input bg-background text-sm"
+              className="flex-1 min-w-[200px] h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary shadow-sm"
             />
-            <input
-              type="date"
-              value={startDate}
-              onChange={(e) => setStartDate(e.target.value)}
-              className="h-8 px-2 rounded-md border border-input bg-background text-sm"
-            />
-            <span className="text-muted-foreground text-sm">to</span>
-            <input
-              type="date"
-              value={endDate}
-              onChange={(e) => setEndDate(e.target.value)}
-              className="h-8 px-2 rounded-md border border-input bg-background text-sm"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                value={startDate}
+                onChange={(e) => setStartDate(e.target.value)}
+                className="h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary shadow-sm text-foreground"
+              />
+              <span className="text-muted-foreground text-sm">to</span>
+              <input
+                type="date"
+                value={endDate}
+                onChange={(e) => setEndDate(e.target.value)}
+                className="h-9 px-3 rounded-md border border-input bg-background text-sm focus:outline-none focus:ring-1 focus:ring-primary shadow-sm text-foreground"
+              />
+            </div>
             <Button
               onClick={handleSearch}
               disabled={isFetching || !searchValue.trim()}
               size="sm"
+              className="h-9 px-4 rounded-md shadow-sm"
             >
               {isFetching ? "Loading..." : "Search"}
             </Button>
           </div>
+        </div>
 
-          {isFetching && (
-            <div className="space-y-3">
-              <div className="h-6 bg-muted rounded w-32 animate-pulse"></div>
-              <div className="h-[300px] bg-muted rounded-lg animate-pulse"></div>
+        {isFetching && (
+          <div className="flex flex-col items-center justify-center py-20 space-y-6 animate-in fade-in duration-500">
+            <div className="relative flex items-center justify-center w-16 h-16">
+              <div className="absolute inset-0 rounded-full border-t-2 border-primary animate-spin opacity-80" style={{ animationDuration: '1s' }}></div>
+              <div className="absolute inset-2 rounded-full border-r-2 border-primary animate-spin opacity-50" style={{ animationDuration: '1.5s', animationDirection: 'reverse' }}></div>
+              <div className="absolute inset-4 rounded-full border-b-2 border-primary animate-spin opacity-30" style={{ animationDuration: '2s' }}></div>
+              <Loader2 className="w-4 h-4 text-primary animate-spin" />
             </div>
-          )}
-
-          {isError && (
-            <div className="text-sm text-destructive">
-              Error:{" "}
-              {error instanceof Error ? error.message : "Failed to fetch data"}
+            <div className="flex flex-col items-center space-y-1">
+              <div className="text-lg font-medium tracking-tight text-foreground/80">
+                Crunching npm data...
+              </div>
+              <div className="text-xs text-muted-foreground animate-pulse">
+                Fetching records from the registry. This might take a moment.
+              </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {data && (
-            <>
-              <div className="flex items-baseline justify-between">
-                <div>
-                  <div className="text-xl font-semibold">
-                    {totalDownloads.toLocaleString()} total downloads
-                  </div>
-                  <div className="text-sm text-muted-foreground">
-                    {data.packages.length} package(s) • {startDate} → {endDate}
-                  </div>
+        {isError && (
+          <div className="text-sm text-destructive bg-destructive/10 p-4 rounded-md border border-destructive/20 mt-8">
+            Error:{" "}
+            {error instanceof Error ? error.message : "Failed to fetch data"}
+          </div>
+        )}
+
+        {data && !isFetching && (
+          <div className="space-y-8 pt-6 animate-in fade-in duration-500">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <div className="text-3xl font-semibold tracking-tight">
+                  {totalDownloads.toLocaleString()}
+                </div>
+                <div className="text-sm text-muted-foreground mt-1">
+                  Total downloads • {data.packages.length} package(s)
                 </div>
               </div>
 
@@ -440,30 +449,38 @@ export function NpmDownloadsApp() {
                 value={period}
                 onValueChange={(v) => setPeriod(v as Period)}
               >
-                <TabsList>
-                  <TabsTrigger value="weekly">Weekly</TabsTrigger>
-                  <TabsTrigger value="monthly">Monthly</TabsTrigger>
-                  <TabsTrigger value="yearly">Yearly</TabsTrigger>
+                <TabsList className="h-8 border border-border bg-muted/20 p-0.5 rounded-md">
+                  <TabsTrigger value="weekly" className="h-6 text-xs rounded-sm shadow-none">
+                    Weekly
+                  </TabsTrigger>
+                  <TabsTrigger value="monthly" className="h-6 text-xs rounded-sm shadow-none">
+                    Monthly
+                  </TabsTrigger>
+                  <TabsTrigger value="yearly" className="h-6 text-xs rounded-sm shadow-none">
+                    Yearly
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
+            </div>
 
-              <ChartContainer config={chartConfig} className="h-[300px]">
+            <div className="border border-border rounded-md p-4 sm:p-6 bg-card shadow-sm h-[350px]">
+              <ChartContainer config={chartConfig} className="w-full h-full">
                 <DownloadsChartWithZoom data={currentData} period={period} />
               </ChartContainer>
-
-              {mode === "author" && data.packages.length > 0 && (
-                <PackagesTable packages={data.packages} />
-              )}
-            </>
-          )}
-
-          {!data && !isLoading && !isError && !isFetching && (
-            <div className="text-center text-muted-foreground py-8">
-              Enter a username or package name to view downloads
             </div>
-          )}
-        </CardContent>
-      </Card>
+
+            {mode === "author" && data.packages.length > 0 && (
+              <PackagesTable packages={data.packages} />
+            )}
+          </div>
+        )}
+
+        {!data && !isLoading && !isError && !isFetching && (
+          <div className="text-center text-muted-foreground py-20 border border-dashed border-border rounded-md bg-muted/10">
+            <p className="text-sm">Enter a username or package name to view downloads</p>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
